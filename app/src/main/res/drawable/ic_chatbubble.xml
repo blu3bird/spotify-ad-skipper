@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/spotify_green_bright"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4,5.5h16v11H11l-5,4v-4H4z"/>
+    <path
+        android:fillColor="@color/spotify_green_bright"
+        android:pathData="M8.5,10.5a1,1 0,1 0,0.01 0zM12,10.5a1,1 0,1 0,0.01 0zM15.5,10.5a1,1 0,1 0,0.01 0z"/>
+</vector>

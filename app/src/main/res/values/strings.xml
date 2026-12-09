@@ -7,12 +7,12 @@
     <string name="hero_badge_paused">PROTECTION PAUSED</string>
     <string name="hero_badge_setup">SETUP REQUIRED</string>
     <string name="hero_title_active">Ad Skipper is Active</string>
-    <string name="hero_desc_active">Audio ads will be muted and skipped in milliseconds.</string>
+    <string name="hero_desc_active">Audio ads will be skipped in milliseconds.</string>
     <string name="hero_title_paused">Ad Skipper is Paused</string>
     <string name="hero_desc_paused">Enable the master toggle below to resume skipping.</string>
     <string name="hero_title_setup">Setup Incomplete</string>
     <string name="hero_desc_setup">Grant Notification Access and Shizuku below to activate skipping.</string>
-    <string name="hero_desc_active_battery_warn">Audio ads will be muted and skipped. Exclude battery optimization below for max reliability.</string>
+    <string name="hero_desc_active_battery_warn">Audio ads will be skipped. Exclude battery optimization below for max reliability.</string>
 
     <string name="section_engine">ENGINE CONTROLS</string>
     <string name="section_permissions">REQUIRED PERMISSIONS</string>
@@ -41,6 +41,11 @@
     <string name="notification_channel_desc">Shows ongoing active status of the ad skipper service</string>
     <string name="notification_engine_on_title">Spotify Ad Skipper</string>
     <string name="notification_engine_on_text">Ad skipper is turned on</string>
+
+    <string name="keyword_title">Keyword</string>
+    <string name="keyword_description">Keyword to look for in Spotify notifications to identify an ad</string>
+    <string name="keyword_save">Save</string>
+    <string name="keyword_hint">Try &quot;Advertisement&quot; in your language</string>
 
     <string name="status_granted">Granted</string>
     <string name="status_not_granted">Not Granted</string>

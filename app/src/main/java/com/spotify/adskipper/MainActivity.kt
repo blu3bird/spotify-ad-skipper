@@ -10,6 +10,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -76,6 +77,11 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnBatteryOptimization).setOnClickListener {
             requestBatteryOptimizationExemption()
+        }
+
+        findViewById<Button>(R.id.btnSaveKeyword).setOnClickListener {
+            AdSkipPreferences.setKeyword(this, findViewById<EditText>(R.id.keywordInput).text.toString())
+            Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<SwitchCompat>(R.id.switchAdSkipEnabled).setOnCheckedChangeListener { _, isChecked ->
@@ -335,6 +341,8 @@ class MainActivity : AppCompatActivity() {
         if (ivBattery != null) {
             ivBattery.setImageResource(if (batteryOptimized) R.drawable.ic_check else R.drawable.ic_cross)
         }
+
+        findViewById<EditText>(R.id.keywordInput).setText(AdSkipPreferences.getKeyword(this))
 
         findViewById<TextView>(R.id.tvStatTotal).text = AdSkipStats.getTotalSkips(this).toString()
         findViewById<TextView>(R.id.tvStatToday).text = AdSkipStats.getSkipsToday(this).toString()

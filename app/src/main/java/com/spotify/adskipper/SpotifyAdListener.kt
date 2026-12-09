@@ -23,7 +23,6 @@ class SpotifyAdListener : NotificationListenerService() {
     private companion object {
         const val TAG = "SpotifyAdListener"
         const val SPOTIFY_PACKAGE = "com.spotify.music"
-        const val AD_TITLE_KEYWORD = "Advertisement"
     }
 
     // Coroutine scope with SupervisorJob to prevent child failures from cancelling the scope
@@ -90,35 +89,37 @@ class SpotifyAdListener : NotificationListenerService() {
      * @return true if the notification is an advertisement, false otherwise
      */
     private fun isAdvertisement(notification: Notification): Boolean {
+        val keyword = AdSkipPreferences.getKeyword(this)
+
         val extras = notification.extras ?: return false
 
         // Check ticker text (most reliable)
         val ticker = notification.tickerText?.toString()
-        if (ticker?.contains(AD_TITLE_KEYWORD, ignoreCase = true) == true) {
+        if (ticker?.contains(keyword, ignoreCase = true) == true) {
             return true
         }
 
         // Check title
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-        if (title?.contains(AD_TITLE_KEYWORD, ignoreCase = true) == true) {
+        if (title?.contains(keyword, ignoreCase = true) == true) {
             return true
         }
 
         // Check text/description
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-        if (text?.contains(AD_TITLE_KEYWORD, ignoreCase = true) == true) {
+        if (text?.contains(keyword, ignoreCase = true) == true) {
             return true
         }
 
         // Check sub-text
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
-        if (subText?.contains(AD_TITLE_KEYWORD, ignoreCase = true) == true) {
+        if (subText?.contains(keyword, ignoreCase = true) == true) {
             return true
         }
 
         // Check info text
         val infoText = extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString()
-        if (infoText?.contains(AD_TITLE_KEYWORD, ignoreCase = true) == true) {
+        if (infoText?.contains(keyword, ignoreCase = true) == true) {
             return true
         }
 
