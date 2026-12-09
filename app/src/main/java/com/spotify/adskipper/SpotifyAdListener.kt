@@ -198,6 +198,8 @@ class SpotifyAdListener : NotificationListenerService() {
                 is Result.Success -> Log.d(TAG, "Play intent sent")
             }
 
+            AdSkipStats.recordSkip(applicationContext)
+
             Log.d(TAG, "Ad skip sequence complete")
         } finally {
             isAdSkipInProgress = false
