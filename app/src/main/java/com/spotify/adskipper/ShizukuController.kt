@@ -55,62 +55,6 @@ object ShizukuController {
         }
 
     /**
-     * Closes Spotify by finishing all its activities and removing from recent apps.
-     *
-     * This emulates the manual "swipe to close" behavior from recent apps by using
-     * ActivityManager.getAppTasks() and finishAndRemoveTask(). This triggers the
-     * normal app lifecycle: onPause → onStop → onDestroy, giving Spotify time to
-     * save its queue state before termination.
-     *
-     * @param context Android context for accessing ActivityManager
-     * @return Result.Success if task finished, Result.Error if failed
-     */
-    fun finishAndRemoveSpotifyTask(context: Context): Result<Unit> {
-        // Precondition checks
-        if (!isShizukuAvailable()) {
-            return Result.Error(IllegalStateException("Shizuku service not available"))
-        }
-
-        if (!checkShizukuPermission()) {
-            return Result.Error(SecurityException("Shizuku permission not granted"))
-        }
-
-        return try {
-            // Get ActivityManager
-            val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-
-            // Get all app tasks
-            val appTasks = activityManager.appTasks
-
-            // Find Spotify's task
-            var spotifyTaskFound = false
-            for (appTask in appTasks) {
-                val taskInfo = appTask.taskInfo
-                if (taskInfo.baseActivity?.packageName == SPOTIFY_PACKAGE) {
-                    Log.d(TAG, "Found Spotify task, calling finishAndRemoveTask()")
-                    appTask.finishAndRemoveTask()
-                    spotifyTaskFound = true
-                    break
-                }
-            }
-
-            if (spotifyTaskFound) {
-                Log.d(TAG, "Successfully finished Spotify task via finishAndRemoveTask()")
-                Result.Success(Unit)
-            } else {
-                Log.w(TAG, "No Spotify task found in app tasks, falling back to forceStop")
-                forceStopSpotify()
-            }
-        } catch (e: SecurityException) {
-            Log.e(TAG, "Security exception during finishAndRemoveTask", e)
-            Result.Error(e)
-        } catch (e: Exception) {
-            Log.e(TAG, "Exception during finishAndRemoveTask", e)
-            Result.Error(e)
-        }
-    }
-
-    /**
      * Forces Spotify to stop using Shizuku API via IActivityManager.
      *
      * Uses Shizuku's Remote Binder Call approach with reflection to directly invoke
@@ -133,7 +77,7 @@ object ShizukuController {
 
         return try {
             // Bypass hidden API restrictions (Android 15+)
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/app/IActivityManager")
+            safeAddHiddenApiExemptions("Landroid/app/IActivityManager")
 
             // Get IActivityManager via Shizuku binder wrapper using reflection
             val activityService: IBinder = SystemServiceHelper.getSystemService("activity")
@@ -211,9 +155,9 @@ object ShizukuController {
 
         return try {
             // Bypass hidden API restrictions (Android 15+)
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/app/IActivityManager")
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/content/IIntentReceiver")
-            HiddenApiBypass.addHiddenApiExemptions("Landroid/os/UserHandle")
+            safeAddHiddenApiExemptions("Landroid/app/IActivityManager")
+            safeAddHiddenApiExemptions("Landroid/content/IIntentReceiver")
+            safeAddHiddenApiExemptions("Landroid/os/UserHandle")
 
             // Get IActivityManager via Shizuku binder wrapper using reflection
             val activityService: IBinder = SystemServiceHelper.getSystemService("activity")
@@ -291,6 +235,104 @@ object ShizukuController {
         } catch (e: Exception) {
             Log.e(TAG, "Exception during activity launch", e)
             Result.Error(e)
+        }
+    }
+
+    fun getForegroundTaskId(): Result<Int> {
+        if (!isShizukuAvailable()) {
+            return Result.Error(IllegalStateException("Shizuku service not available"))
+        }
+
+        if (!checkShizukuPermission()) {
+            return Result.Error(SecurityException("Shizuku permission not granted"))
+        }
+
+        return try {
+            safeAddHiddenApiExemptions("Landroid/app/IActivityTaskManager")
+
+            val activityTaskService: IBinder = SystemServiceHelper.getSystemService("activity_task")
+            val wrappedBinder = ShizukuBinderWrapper(activityTaskService)
+
+            val stubClass = Class.forName("android.app.IActivityTaskManager\$Stub")
+            val asInterfaceMethod = stubClass.getDeclaredMethod("asInterface", IBinder::class.java)
+            asInterfaceMethod.isAccessible = true
+            val activityTaskManager =
+                asInterfaceMethod.invoke(null, wrappedBinder)
+                    ?: return Result.Error(IllegalStateException("Failed to obtain IActivityTaskManager interface"))
+
+            val getFocusedRootTaskInfoMethod = activityTaskManager.javaClass.getDeclaredMethod("getFocusedRootTaskInfo")
+            getFocusedRootTaskInfoMethod.isAccessible = true
+            val focusedTaskInfo =
+                getFocusedRootTaskInfoMethod.invoke(activityTaskManager) as? android.app.TaskInfo
+                    ?: return Result.Error(IllegalStateException("No focused task info returned"))
+
+            val taskId = focusedTaskInfo.taskId
+            val packageName = focusedTaskInfo.topActivity?.getPackageName()
+
+            Log.d(TAG, "Captured foreground task id: $taskId ($packageName)")
+            Result.Success(taskId)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Security exception while capturing foreground task", e)
+            Result.Error(e)
+        } catch (e: Exception) {
+            Log.e(TAG, "Exception while capturing foreground task", e)
+            Result.Error(e)
+        }
+    }
+
+    fun restoreForegroundTask(taskId: Int): Result<Unit> {
+        if (!isShizukuAvailable()) {
+            return Result.Error(IllegalStateException("Shizuku service not available"))
+        }
+
+        if (!checkShizukuPermission()) {
+            return Result.Error(SecurityException("Shizuku permission not granted"))
+        }
+
+        return try {
+            safeAddHiddenApiExemptions(
+                "Landroid/app/IActivityManager",
+                "Landroid/app/IApplicationThread",
+            )
+
+            val activityService: IBinder = SystemServiceHelper.getSystemService("activity")
+            val wrappedBinder = ShizukuBinderWrapper(activityService)
+
+            val stubClass = Class.forName("android.app.IActivityManager\$Stub")
+            val asInterfaceMethod = stubClass.getDeclaredMethod("asInterface", IBinder::class.java)
+            asInterfaceMethod.isAccessible = true
+            val activityManager =
+                asInterfaceMethod.invoke(null, wrappedBinder)
+                    ?: return Result.Error(IllegalStateException("Failed to obtain IActivityManager interface"))
+
+            val moveTaskToFrontMethod =
+                activityManager.javaClass.getDeclaredMethod(
+                    "moveTaskToFront",
+                    Class.forName("android.app.IApplicationThread"),
+                    String::class.java,
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                    android.os.Bundle::class.java,
+                )
+            moveTaskToFrontMethod.isAccessible = true
+            moveTaskToFrontMethod.invoke(activityManager, null, "com.android.shell", taskId, 0, null)
+
+            Log.d(TAG, "Restored foreground task id: $taskId")
+            Result.Success(Unit)
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Security exception while restoring foreground task", e)
+            Result.Error(e)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not restore previous foreground task (it may no longer exist)", e)
+            Result.Error(e)
+        }
+    }
+
+    private fun safeAddHiddenApiExemptions(vararg signature: String) {
+        try {
+            HiddenApiBypass.addHiddenApiExemptions(*signature)
+        } catch (t: Throwable) {
+            Log.w(TAG, "HiddenApiBypass not supported in current environment: ${t.message}")
         }
     }
 }

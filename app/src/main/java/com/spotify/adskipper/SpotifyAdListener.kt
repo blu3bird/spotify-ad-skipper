@@ -1,6 +1,10 @@
 package com.spotify.adskipper
 
 import android.app.Notification
+import android.content.ComponentName
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -10,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -131,55 +136,67 @@ class SpotifyAdListener : NotificationListenerService() {
         return false
     }
 
+    private val sessionManager by lazy { getSystemService(MediaSessionManager::class.java) }
+    private val listenerComponent by lazy { ComponentName(this, SpotifyAdListener::class.java) }
+
+    private fun spotifySession(): MediaController? =
+        try {
+            sessionManager
+                .getActiveSessions(listenerComponent)
+                .firstOrNull { it.packageName == SPOTIFY_PACKAGE }
+        } catch (e: SecurityException) {
+            null
+        }
+
+    /** Polls cond; returns true if it became true before the timeout. */
+    private suspend inline fun waitUntil(
+        timeoutMs: Long,
+        pollMs: Long = 50,
+        crossinline cond: () -> Boolean,
+    ): Boolean =
+        withTimeoutOrNull(timeoutMs) {
+            while (!cond()) delay(pollMs)
+            true
+        } ?: false
+
     /**
-     * Executes the ad skip sequence asynchronously.
-     *
-     * Sequence:
-     * 1. Wait for Spotify to update queue state (ad must start playing first)
-     * 2. Send Spotify to background (triggers onPause)
-     * 3. Wait for lifecycle callbacks (onPause → onStop)
-     * 4. Finish and remove task (emulates swipe to close, triggers onDestroy)
-     * 5. Wait for process termination
-     * 6. Relaunch Spotify
-     * 7. Wait for Spotify to initialize
-     * 8. Send play intent
-     *
-     * The sequence terminates early if finish or relaunch fails.
+     * Executes the ad skip sequence. Must be executed asynchronously.
      */
     private suspend fun executeAdSkipSequence() {
-        // Step 1: Wait for Spotify to update queue state after ad starts
-        // This delay is critical - without it, Spotify resumes at the wrong track
-        Log.d(TAG, "Waiting for Spotify to update queue state...")
-        delay(2500)
+        // Step 1: Record current foreground app
+        val foregroundTaskId =
+            when (val result = ShizukuController.getForegroundTaskId()) {
+                is Result.Success -> {
+                    result.value
+                }
 
-        // Step 2: Send Spotify to background (triggers onPause)
-        Log.d(TAG, "Sending Spotify to background...")
-        val backgroundIntent =
-            android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
-                addCategory(android.content.Intent.CATEGORY_HOME)
-                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                is Result.Error -> {
+                    Log.w(TAG, "Could not capture foreground task, focus will not be restored", result.exception)
+                    null
+                }
             }
-        startActivity(backgroundIntent)
 
-        // Step 3: Wait for lifecycle callbacks (onPause → onStop)
-        delay(1000)
+        // Step 2: Wait for Spotify to start playing the ad
+        // This delay is critical - without it, Spotify does not update the queue and resumes at the wrong track
+        Log.d(TAG, "Waiting for Spotify to start playing the ad...")
+        waitUntil(timeoutMs = 3000) { spotifySession()?.playbackState?.state == PlaybackState.STATE_PLAYING }
 
-        // Step 4: Finish and remove task (emulates swipe to close)
-        when (val result = ShizukuController.finishAndRemoveSpotifyTask(applicationContext)) {
+        // Step 2: Force stop Spotify
+        when (val result = ShizukuController.forceStopSpotify()) {
             is Result.Error -> {
-                Log.e(TAG, "Finish and remove task failed", result.exception)
+                Log.e(TAG, "Foce stopping Spotify failed", result.exception)
                 return
             }
 
             is Result.Success -> {
-                Log.d(TAG, "Spotify task finished and removed")
+                Log.d(TAG, "Spotify task forcefully stopped")
             }
         }
 
-        // Step 5: Wait for process termination
-        delay(1000)
+        // Step 3: Wait for Spotify to terminate
+        waitUntil(timeoutMs = 2000) { spotifySession() == null }
 
-        // Step 6: Relaunch Spotify
+        // Step 4: Relaunch Spotify
         when (val result = SpotifyController.relaunchSpotify(applicationContext)) {
             is Result.Error -> {
                 Log.e(TAG, "Relaunch failed", result.exception)
@@ -191,14 +208,29 @@ class SpotifyAdListener : NotificationListenerService() {
             }
         }
 
-        // Step 7: Wait for Spotify to initialize
-        delay(3000)
+        // Step 5: Restore previous foreground app
+        if (foregroundTaskId != null) {
+            when (val result = ShizukuController.restoreForegroundTask(foregroundTaskId)) {
+                is Result.Error -> Log.w(TAG, "Could not restore previous foreground app", result.exception)
+                is Result.Success -> Log.d(TAG, "Restored previous foreground app")
+            }
+        }
 
-        // Step 8: Send play intent
-        Log.d(TAG, "Sending play intent...")
-        when (val result = SpotifyController.play(applicationContext)) {
-            is Result.Error -> Log.e(TAG, "Play intent failed", result.exception)
-            is Result.Success -> Log.d(TAG, "Play intent sent")
+        // Step 6: Send play intent
+        for (attempt in 1..10) {
+            Log.d(TAG, "Sending play intent, try #$attempt...")
+            val session = spotifySession()
+            if (session != null) {
+                session.transportControls.play()
+            } else {
+                SpotifyController.play(applicationContext)
+            }
+
+            val playing =
+                waitUntil(timeoutMs = 1000) {
+                    spotifySession()?.playbackState?.state == PlaybackState.STATE_PLAYING
+                }
+            if (playing) break
         }
 
         AdSkipStats.recordSkip(applicationContext)
