@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Background NotificationListenerService that monitors Spotify notifications
@@ -29,8 +30,7 @@ class SpotifyAdListener : NotificationListenerService() {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     // Flag to prevent concurrent ad skip sequences
-    @Volatile
-    private var isAdSkipInProgress = false
+    private val isAdSkipInProgress = AtomicBoolean(false)
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         // Filter for Spotify notifications only (most efficient check first)
@@ -48,7 +48,7 @@ class SpotifyAdListener : NotificationListenerService() {
         // Check if this is an advertisement
         if (isAdvertisement(notification)) {
             // Prevent concurrent ad skip sequences
-            if (isAdSkipInProgress) {
+            if (!isAdSkipInProgress.compareAndSet(false, true)) {
                 Log.d(TAG, "Ad skip already in progress, skipping duplicate")
                 return
             }
@@ -57,7 +57,12 @@ class SpotifyAdListener : NotificationListenerService() {
 
             // Execute ad skip sequence asynchronously (DO NOT block main thread)
             scope.launch {
-                executeAdSkipSequence()
+                try {
+                    executeAdSkipSequence()
+                } finally {
+                    isAdSkipInProgress.set(false)
+                    Log.d(TAG, "Ad skip flag reset, ready for next ad")
+                }
             }
         }
     }
@@ -142,70 +147,63 @@ class SpotifyAdListener : NotificationListenerService() {
      * The sequence terminates early if finish or relaunch fails.
      */
     private suspend fun executeAdSkipSequence() {
-        isAdSkipInProgress = true
+        // Step 1: Wait for Spotify to update queue state after ad starts
+        // This delay is critical - without it, Spotify resumes at the wrong track
+        Log.d(TAG, "Waiting for Spotify to update queue state...")
+        delay(2500)
 
-        try {
-            // Step 1: Wait for Spotify to update queue state after ad starts
-            // This delay is critical - without it, Spotify resumes at the wrong track
-            Log.d(TAG, "Waiting for Spotify to update queue state...")
-            delay(2500)
+        // Step 2: Send Spotify to background (triggers onPause)
+        Log.d(TAG, "Sending Spotify to background...")
+        val backgroundIntent =
+            android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
+                addCategory(android.content.Intent.CATEGORY_HOME)
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        startActivity(backgroundIntent)
 
-            // Step 2: Send Spotify to background (triggers onPause)
-            Log.d(TAG, "Sending Spotify to background...")
-            val backgroundIntent =
-                android.content.Intent(android.content.Intent.ACTION_MAIN).apply {
-                    addCategory(android.content.Intent.CATEGORY_HOME)
-                    addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-            startActivity(backgroundIntent)
+        // Step 3: Wait for lifecycle callbacks (onPause → onStop)
+        delay(1000)
 
-            // Step 3: Wait for lifecycle callbacks (onPause → onStop)
-            delay(1000)
-
-            // Step 4: Finish and remove task (emulates swipe to close)
-            when (val result = ShizukuController.finishAndRemoveSpotifyTask(applicationContext)) {
-                is Result.Error -> {
-                    Log.e(TAG, "Finish and remove task failed", result.exception)
-                    return
-                }
-
-                is Result.Success -> {
-                    Log.d(TAG, "Spotify task finished and removed")
-                }
+        // Step 4: Finish and remove task (emulates swipe to close)
+        when (val result = ShizukuController.finishAndRemoveSpotifyTask(applicationContext)) {
+            is Result.Error -> {
+                Log.e(TAG, "Finish and remove task failed", result.exception)
+                return
             }
 
-            // Step 5: Wait for process termination
-            delay(1000)
-
-            // Step 6: Relaunch Spotify
-            when (val result = SpotifyController.relaunchSpotify(applicationContext)) {
-                is Result.Error -> {
-                    Log.e(TAG, "Relaunch failed", result.exception)
-                    return
-                }
-
-                is Result.Success -> {
-                    Log.d(TAG, "Spotify relaunched")
-                }
+            is Result.Success -> {
+                Log.d(TAG, "Spotify task finished and removed")
             }
-
-            // Step 7: Wait for Spotify to initialize
-            delay(3000)
-
-            // Step 8: Send play intent
-            Log.d(TAG, "Sending play intent...")
-            when (val result = SpotifyController.play(applicationContext)) {
-                is Result.Error -> Log.e(TAG, "Play intent failed", result.exception)
-                is Result.Success -> Log.d(TAG, "Play intent sent")
-            }
-
-            AdSkipStats.recordSkip(applicationContext)
-
-            Log.d(TAG, "Ad skip sequence complete")
-        } finally {
-            isAdSkipInProgress = false
-            Log.d(TAG, "Ad skip flag reset, ready for next ad")
         }
+
+        // Step 5: Wait for process termination
+        delay(1000)
+
+        // Step 6: Relaunch Spotify
+        when (val result = SpotifyController.relaunchSpotify(applicationContext)) {
+            is Result.Error -> {
+                Log.e(TAG, "Relaunch failed", result.exception)
+                return
+            }
+
+            is Result.Success -> {
+                Log.d(TAG, "Spotify relaunched")
+            }
+        }
+
+        // Step 7: Wait for Spotify to initialize
+        delay(3000)
+
+        // Step 8: Send play intent
+        Log.d(TAG, "Sending play intent...")
+        when (val result = SpotifyController.play(applicationContext)) {
+            is Result.Error -> Log.e(TAG, "Play intent failed", result.exception)
+            is Result.Success -> Log.d(TAG, "Play intent sent")
+        }
+
+        AdSkipStats.recordSkip(applicationContext)
+
+        Log.d(TAG, "Ad skip sequence complete")
     }
 
     override fun onDestroy() {
