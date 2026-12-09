@@ -15,15 +15,14 @@ import kotlin.test.assertTrue
 
 /**
  * Unit tests for ShizukuController.
- * 
+ *
  * Tests the Shizuku API integration using Remote Binder Call approach with reflection,
  * error handling, and Result type returns.
  * Uses MockK to mock Shizuku static methods and reflection calls for isolated testing.
- * 
+ *
  * **Validates: Requirements 3.2, 3.3, 3.4, 3.5, 3.6**
  */
 class ShizukuControllerTest {
-
     @Before
     fun setup() {
         // Mock Shizuku static methods
@@ -114,17 +113,17 @@ class ShizukuControllerTest {
         // Given: Shizuku is available and permission granted
         every { Shizuku.pingBinder() } returns true
         every { Shizuku.checkSelfPermission() } returns PackageManager.PERMISSION_GRANTED
-        
+
         val mockBinder = mockk<IBinder>()
         every { SystemServiceHelper.getSystemService("activity") } returns mockBinder
-        
+
         // Mock ShizukuBinderWrapper constructor
         every { anyConstructed<ShizukuBinderWrapper>().queryLocalInterface(any()) } returns null
-        
+
         // Note: We cannot easily mock reflection calls in unit tests without PowerMock
         // This test verifies preconditions are checked, actual reflection testing
         // would require integration tests or PowerMock
-        
+
         // When: Force stopping Spotify (will fail due to reflection, but that's expected in unit tests)
         val result = ShizukuController.forceStopSpotify()
 
@@ -148,7 +147,7 @@ class ShizukuControllerTest {
         assertTrue(result is Result.Error)
         assertTrue(result.exception is IllegalStateException)
         assertEquals("Shizuku service not available", result.exception.message)
-        
+
         // Should not attempt to get system service
         verify(exactly = 0) { SystemServiceHelper.getSystemService(any()) }
     }
@@ -166,7 +165,7 @@ class ShizukuControllerTest {
         assertTrue(result is Result.Error)
         assertTrue(result.exception is SecurityException)
         assertEquals("Shizuku permission not granted", result.exception.message)
-        
+
         // Should not attempt to get system service
         verify(exactly = 0) { SystemServiceHelper.getSystemService(any()) }
     }
@@ -191,11 +190,11 @@ class ShizukuControllerTest {
         // Given: Shizuku is available, permission granted, but reflection throws SecurityException
         every { Shizuku.pingBinder() } returns true
         every { Shizuku.checkSelfPermission() } returns PackageManager.PERMISSION_GRANTED
-        
+
         val mockBinder = mockk<IBinder>()
         every { SystemServiceHelper.getSystemService("activity") } returns mockBinder
         every { anyConstructed<ShizukuBinderWrapper>().queryLocalInterface(any()) } returns null
-        
+
         // When: Force stopping Spotify (reflection will fail in unit test environment)
         val result = ShizukuController.forceStopSpotify()
 

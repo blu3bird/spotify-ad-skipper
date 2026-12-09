@@ -1,14 +1,13 @@
 package com.spotify.adskipper
 
-import org.junit.Test
 import org.junit.Assert.*
+import org.junit.Test
 
 class AdSkipConfigTest {
-
     @Test
     fun `default configuration has valid timing parameters`() {
         val config = AdSkipConfig()
-        
+
         assertEquals(1000L, config.forceStopDelayMs)
         assertEquals(2000L, config.skipDelayMs)
         assertEquals("com.spotify.music", config.spotifyPackageName)
@@ -93,13 +92,14 @@ class AdSkipConfigTest {
 
     @Test
     fun `custom configuration with all valid parameters`() {
-        val config = AdSkipConfig(
-            forceStopDelayMs = 1500L,
-            skipDelayMs = 2500L,
-            spotifyPackageName = "com.custom.package",
-            adTitleKeyword = "CustomAd"
-        )
-        
+        val config =
+            AdSkipConfig(
+                forceStopDelayMs = 1500L,
+                skipDelayMs = 2500L,
+                spotifyPackageName = "com.custom.package",
+                adTitleKeyword = "CustomAd",
+            )
+
         assertEquals(1500L, config.forceStopDelayMs)
         assertEquals(2500L, config.skipDelayMs)
         assertEquals("com.custom.package", config.spotifyPackageName)

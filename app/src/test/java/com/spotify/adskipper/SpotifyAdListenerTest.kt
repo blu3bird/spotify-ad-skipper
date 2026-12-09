@@ -4,23 +4,23 @@ import org.junit.Test
 
 /**
  * Unit tests for SpotifyAdListener.
- * 
+ *
  * **IMPORTANT NOTE**: Full unit testing of SpotifyAdListener requires Robolectric
  * or instrumented tests due to Android framework dependencies (Notification, Bundle,
  * StatusBarNotification, NotificationListenerService).
- * 
+ *
  * These tests document the expected behavior and serve as a specification.
  * For actual runtime testing, use instrumented tests (androidTest) or manual testing.
- * 
+ *
  * **Validates: Requirements 1.2, 1.3, 1.4, 1.5**
- * 
+ *
  * ## Test Coverage Specification
- * 
+ *
  * ### Package Filtering (Requirement 1.4)
  * - onNotificationPosted should ignore notifications from packages other than "com.spotify.music"
  * - onNotificationPosted should process notifications from "com.spotify.music" package
  * - onNotificationPosted should handle null notification gracefully (early return)
- * 
+ *
  * ### Advertisement Detection (Requirements 1.2, 1.3, 1.5)
  * - isAdvertisement should return true when title equals "Advertisement" exactly
  * - isAdvertisement should return false when title is different (e.g., "Now Playing")
@@ -30,7 +30,7 @@ import org.junit.Test
  * - isAdvertisement should require exact match ("Spotify Advertisement" != "Advertisement")
  * - isAdvertisement should handle null extras gracefully (return false)
  * - isAdvertisement should handle missing EXTRA_TITLE gracefully (return false)
- * 
+ *
  * ### Ad Skip Sequence Execution
  * - executeAdSkipSequence should call ShizukuController.forceStopSpotify()
  * - executeAdSkipSequence should delay 1000ms after force stop
@@ -40,14 +40,14 @@ import org.junit.Test
  * - executeAdSkipSequence should terminate early if force stop fails
  * - executeAdSkipSequence should terminate early if relaunch fails
  * - executeAdSkipSequence should complete even if skip fails (log error only)
- * 
+ *
  * ### Service Lifecycle
  * - Service should remain active after ad skip sequence completes
  * - Service should cancel coroutine scope in onDestroy()
  * - Service should not crash on any error condition
- * 
+ *
  * ## Manual Testing Checklist
- * 
+ *
  * 1. Install app on Android device with Spotify installed
  * 2. Grant notification access permission
  * 3. Grant Shizuku permission
@@ -59,7 +59,6 @@ import org.junit.Test
  * 9. Verify service handles errors gracefully (e.g., Shizuku not available)
  */
 class SpotifyAdListenerTest {
-
     @Test
     fun `test specification documented`() {
         // This test always passes - it exists to document the test specification

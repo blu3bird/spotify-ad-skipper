@@ -14,15 +14,14 @@ import kotlin.test.assertTrue
 
 /**
  * Unit tests for SpotifyController.
- * 
+ *
  * Tests Spotify lifecycle management including installation checks,
  * app relaunching, and media control intent broadcasting.
  * Uses MockK to mock Android Context and PackageManager for isolated testing.
- * 
+ *
  * **Validates: Requirements 4.2, 4.3, 4.4, 4.5**
  */
 class SpotifyControllerTest {
-
     private lateinit var mockContext: Context
     private lateinit var mockPackageManager: PackageManager
 
@@ -57,7 +56,7 @@ class SpotifyControllerTest {
     @Test
     fun `isSpotifyInstalled returns false when Spotify is not installed`() {
         // Given: Spotify package does not exist
-        every { mockPackageManager.getPackageInfo("com.spotify.music", 0) } throws 
+        every { mockPackageManager.getPackageInfo("com.spotify.music", 0) } throws
             PackageManager.NameNotFoundException()
 
         // When: Checking if Spotify is installed
