@@ -1,20 +1,19 @@
 # Spotify Ad Skipper
 
-A native Android application that automatically detects and bypasses Spotify advertisements using Shizuku API.
+A native Android application that automatically detects and bypasses Spotify advertisements.
 
 ## Overview
 
-Spotify Ad Skipper monitors Spotify notifications in the background. When an advertisement is detected, it closes Spotify (emulating manual swipe-to-close), relaunches it, and sends a play intent - all automatically.
+Spotify Ad Skipper monitors Spotify notifications in the background. When an advertisement is detected, it closes Spotify, relaunches it, and sends a play intent - all automatically.
 
 ## Features
 
-- **Automatic Ad Detection**: Monitors Spotify notifications for "Advertisement"
-- **Queue Preservation**: Emulates manual close to preserve Spotify's queue state
-- **Reliable Relaunch**: Uses Shizuku to bypass Android 15 background launch restrictions
+- **Automatic Ad Detection**: Monitors Spotify notifications for "Advertisement" (language specific keyword, configurable in the app)
+- **Stops And Relauches Spotify**: Uses Shizuku to bypass Android 15 background launch restrictions
+- **Preserves Foreground App**: Records and restores the current foreground app - no interruption if an ad is skipped 
 - **Auto-Play**: Sends play intent after relaunch to resume playback
 - **Battery Efficient**: Passive notification listener with zero CPU usage when idle
-- **Privacy Focused**: No data collection, storage, or transmission
-- **Samsung Optimized**: Tested on Samsung One UI 7.0
+- **Privacy Focused**: No telemetry is transmitted. Statistics regard skipped ads are only accessable to *YOU*
 
 ## Requirements
 
@@ -26,76 +25,41 @@ Spotify Ad Skipper monitors Spotify notifications in the background. When an adv
 
 ### For Users
 
-See [INSTALLATION.md](INSTALLATION.md) for complete installation instructions.
-
 **Quick summary**:
-1. Install Shizuku and start the service
-2. Install Spotify Ad Skipper APK
+1. Install [Shizuku](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) and start the service
+2. Install [Spotify Ad Skipper](https://github.com/blu3bird/spotify-ad-skipper/releases)
+- This app uses sensitive permissions (NOTIFICATION_LISTENER), you may have to temporarily display [Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance?hl=en#app-blocked) to install it
+- If you are concerned about security refer to the *For Developers* section and compile the APK yourself after your favorite AI has reviewed the source code...but hey, if you can't trust a random GitHub developer, who can you trust?
 3. Grant three permissions (Notification, Shizuku, Battery)
-4. Done! Ads will be skipped automatically
+4. Configure the keyword to identify an ad (Hint: Try "Advertisement" in the language Spotify uses)
+5. Done! Ads will be skipped automatically
+
+Note: If your phone is not rooted you will have to restart Shizuku every time you reboot your phone.
 
 ### For Developers
 
-See [PROJECT_SETUP.md](PROJECT_SETUP.md) for build instructions.
-
 **Quick summary**:
+1. Install the required tools
+- [JDK 21](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html) (v21 is required for Android Gradle Plugin 8.x)
+- [Android SDK](https://developer.android.com/tools) and the following plugins:
+  - build-tools;35.0.0
+  - platforms;android-35
+  - platform-tools
+2. Connect to your phone/tablet
 ```bash
-# Build and install APK
+# either via USB or wireless
+# use adb pair/connect for wireless
+adb devices
+```
+2. Compile and install the app
+```bash
 ./gradlew installDebug
-
-# Output APK location
-# app/build/outputs/apk/debug/app-debug.apk
 ```
-
-## Getting the APK
-
-**Option A: Download Pre-built** (Recommended)
-- Download from [GitHub Releases](../../releases)
-- Look for `spotify-ad-skipper-v1.0.apk`
-
-**Option B: Build from Source**
+3. Grant the app the required permissions
+4. Watch the logs while Spotify is running to check if everything is working
 ```bash
-./gradlew assembleDebug
-# Output: app/build/outputs/apk/debug/app-debug.apk
+adb logcat -v threadtime -s ShizukuController SpotifyController SpotifyAdListener
 ```
-
-## Documentation
-
-- **[INSTALLATION.md](INSTALLATION.md)** - User installation guide (~10 minutes)
-- **[PROJECT_SETUP.md](PROJECT_SETUP.md)** - Developer build and setup guide
-
-## Project Structure
-
-```
-spotify-ad-skipper/
-├── app/src/main/java/com/spotify/adskipper/
-│   ├── MainActivity.kt              # Permission setup UI
-│   ├── SpotifyAdListener.kt         # Ad detection service
-│   ├── ShizukuController.kt         # Shizuku API wrapper
-│   ├── SpotifyController.kt         # Spotify lifecycle manager
-│   ├── Result.kt                    # Type-safe error handling
-│   ├── ShizukuStatus.kt             # Shizuku status enum
-│   └── AdSkipConfig.kt              # Configuration data class
-├── app/src/test/                    # Unit tests
-└── app/build.gradle.kts             # Build configuration
-```
-
-## Troubleshooting
-
-### Ads Not Being Skipped?
-
-1. Open Spotify Ad Skipper - verify all three checkmarks are green
-2. Open Shizuku app - verify service is running
-3. Check battery optimization is disabled
-4. Restart both apps if needed
-
-### Service Stops After Sleep?
-
-**Samsung devices**: 
-- Settings → Device Care → Battery → Remove app from "Sleeping apps"
-- Settings → Apps → Spotify Ad Skipper → Battery → "Unrestricted"
-
-See [INSTALLATION.md](INSTALLATION.md) for detailed troubleshooting.
 
 ## License
 
@@ -110,3 +74,5 @@ This application is not affiliated with, endorsed by, or connected to Spotify AB
 - **Shizuku** by RikkaApps - Provides the privileged API access
 - **Spotify** - For the music streaming service
 - **Android Open Source Project** - For the platform and documentation
+- **sihooney** - For creating the original spotify-ad-skipper this fork is based on
+- **arpan-khan** - For various improvements on the original spotify-ad-skipper

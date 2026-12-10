@@ -251,10 +251,6 @@ class MainActivity : AppCompatActivity() {
                     btnShizuku.isEnabled = true
                     btnShizuku.text = getString(R.string.grant_shizuku_permission)
                 }
-
-                else -> {
-                    btnShizuku.isEnabled = false
-                }
             }
         }
 
