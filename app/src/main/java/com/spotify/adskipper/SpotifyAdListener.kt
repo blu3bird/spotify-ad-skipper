@@ -68,7 +68,7 @@ class SpotifyAdListener : NotificationListenerService() {
             // Execute ad skip sequence asynchronously (DO NOT block main thread)
             scope.launch {
                 try {
-                    executeAdSkipSequence()
+                    executeAdSkipSequence(sbn.postTime)
                 } finally {
                     isAdSkipInProgress.set(false)
                     Log.d(TAG, "Ad skip flag reset, ready for next ad")
@@ -167,7 +167,7 @@ class SpotifyAdListener : NotificationListenerService() {
     /**
      * Executes the ad skip sequence. Must be executed asynchronously.
      */
-    private suspend fun executeAdSkipSequence() {
+    private suspend fun executeAdSkipSequence(notificationPostTime: Long) {
         // Step 1: Record current foreground app
         val foregroundTaskId =
             when (val result = ShizukuController.getForegroundTaskId()) {
@@ -181,7 +181,13 @@ class SpotifyAdListener : NotificationListenerService() {
                 }
             }
 
-        // Step 2: Force stop Spotify
+        // Step 2: After starting to play the ad Spotify will advance the queue to the next song
+        // if we were to kill Spotify before that happens it would resume playing the ad, not the next song
+        // 200 milliseconds is just an educated guess - I have no idea how long it actually takes Spotify to advance the queue...
+        // but the notification is usally already 200ms old by the time we get to this step, so this is a noop in 9/10 skips
+        delay(maxOf(0, 200 - System.currentTimeMillis() - notificationPostTime))
+
+        // Step 3: Force stop Spotify
         when (val result = ShizukuController.forceStopSpotify()) {
             is Result.Error -> {
                 Log.e(TAG, "Foce stopping Spotify failed", result.exception)
@@ -193,10 +199,10 @@ class SpotifyAdListener : NotificationListenerService() {
             }
         }
 
-        // Step 3: Wait for Spotify to terminate
+        // Step 4: Wait for Spotify to terminate
         waitUntil(timeoutMs = 2000) { spotifySession() == null }
 
-        // Step 4: Relaunch Spotify
+        // Step 5: Relaunch Spotify
         when (val result = SpotifyController.relaunchSpotify(applicationContext)) {
             is Result.Error -> {
                 Log.e(TAG, "Relaunch failed", result.exception)
@@ -208,7 +214,7 @@ class SpotifyAdListener : NotificationListenerService() {
             }
         }
 
-        // Step 5: Restore previous foreground app
+        // Step 6: Restore previous foreground app
         if (foregroundTaskId != null) {
             when (val result = ShizukuController.restoreForegroundTask(foregroundTaskId)) {
                 is Result.Error -> Log.w(TAG, "Could not restore previous foreground app", result.exception)
@@ -216,7 +222,7 @@ class SpotifyAdListener : NotificationListenerService() {
             }
         }
 
-        // Step 6: Send play intent
+        // Step 7: Send play intent
         for (attempt in 1..10) {
             Log.d(TAG, "Sending play intent, try #$attempt...")
             val session = spotifySession()
