@@ -343,7 +343,7 @@
                     android:background="@drawable/bg_icon_circle_green">
 
                     <ImageView
-                        android:id="@+id/ivServiceStatus"
+                        android:id="@+id/ivKeyword"
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:src="@drawable/ic_chatbubble" />

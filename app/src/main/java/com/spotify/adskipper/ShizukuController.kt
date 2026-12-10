@@ -1,5 +1,6 @@
 package com.spotify.adskipper
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -254,6 +255,8 @@ object ShizukuController {
             val wrappedBinder = ShizukuBinderWrapper(activityTaskService)
 
             val stubClass = Class.forName("android.app.IActivityTaskManager\$Stub")
+
+            @SuppressLint("BlockedPrivateApi")
             val asInterfaceMethod = stubClass.getDeclaredMethod("asInterface", IBinder::class.java)
             asInterfaceMethod.isAccessible = true
             val activityTaskManager =

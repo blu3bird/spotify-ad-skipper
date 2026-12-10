@@ -35,6 +35,21 @@ android {
     kotlinOptions {
         jvmTarget = "21"
     }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(providers.gradleProperty("RELEASE_STORE_FILE").get())
+            storePassword = providers.gradleProperty("RELEASE_STORE_PASSWORD").get()
+            keyAlias = providers.gradleProperty("RELEASE_STORE_KEY_ALIAS").get()
+            keyPassword = providers.gradleProperty("RELEASE_STORE_PASSWORD").get()
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
 }
 
 dependencies {
