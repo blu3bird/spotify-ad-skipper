@@ -38,6 +38,8 @@ class SpotifyAdListener : NotificationListenerService() {
     private val isAdSkipInProgress = AtomicBoolean(false)
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (!AdSkipPreferences.isServiceEnabled(this)) return
+
         // Filter for Spotify notifications only (most efficient check first)
         if (sbn.packageName != SPOTIFY_PACKAGE) return
 
