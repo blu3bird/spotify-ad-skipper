@@ -50,6 +50,9 @@ class SpotifyAdListener : NotificationListenerService() {
         val ticker = notification.tickerText?.toString()
         Log.d(TAG, "Spotify notification - Title: '$title', Text: '$text', Ticker: '$ticker'")
 
+        // Spotify can remote-control other devices...nothing we can do in that case
+        if (spotifySession()?.playbackInfo?.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) return
+
         // Check if this is an advertisement
         if (isAdvertisement(notification)) {
             // Prevent concurrent ad skip sequences
