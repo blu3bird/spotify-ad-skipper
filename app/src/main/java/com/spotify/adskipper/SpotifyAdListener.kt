@@ -176,11 +176,6 @@ class SpotifyAdListener : NotificationListenerService() {
                 }
             }
 
-        // Step 2: Wait for Spotify to start playing the ad
-        // This delay is critical - without it, Spotify does not update the queue and resumes at the wrong track
-        Log.d(TAG, "Waiting for Spotify to start playing the ad...")
-        waitUntil(timeoutMs = 3000) { spotifySession()?.playbackState?.state == PlaybackState.STATE_PLAYING }
-
         // Step 2: Force stop Spotify
         when (val result = ShizukuController.forceStopSpotify()) {
             is Result.Error -> {
